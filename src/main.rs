@@ -6,14 +6,15 @@ use std::sync::Arc;
 use clap::Parser;
 use gemlatch::delegate::{
     BatchCliOptions, DelegateError, DelegateErrorKind, DelegateOptions, DoctorFormat,
-    DoctorOptions, OutputFormat, TaskSubmitOptions, emit_error_json, parse_web_model_candidates,
-    run_batch_cancel, run_batch_status, run_delegate, run_delegate_batch, run_delegate_worker,
-    run_doctor, run_probe_cdp, run_task_cancel, run_task_status, run_task_submit, run_wait,
-    run_workspace_get, run_workspace_set,
+    DoctorOptions, OutputFormat, TaskReasoning, TaskSubmitOptions, emit_error_json,
+    parse_web_model_candidates, run_batch_cancel, run_batch_status, run_delegate,
+    run_delegate_batch, run_delegate_worker, run_doctor, run_probe_cdp, run_task_cancel,
+    run_task_status, run_task_submit, run_wait, run_workspace_get, run_workspace_set,
 };
 use gemlatch::exec::AllowlistExecutor;
 use gemlatch::guard::ExecutionGuard;
 use gemlatch::install_rule::{InstallRuleOptions, run_install_rule};
+use gemlatch::task_bus::TaskTemplate;
 use gemlatch::tools::{AgentTools, McpServer, ToolOptions, tool_definitions_with_options};
 use tokio_util::sync::CancellationToken;
 
@@ -341,7 +342,29 @@ async fn main() {
                 .map(|s| s.trim().to_owned())
                 .filter(|s| !s.is_empty());
             let web_model_candidates = parse_web_model_candidates(&args.web_models);
-            let ui_mode = if args.task_reasoning.is_some() {
+            // When neither an explicit reasoning tier/model/chat mode nor GEMLATCH_WEB_MODEL
+            // is set, derive the tier from --template: recon/review -> deep (Neon),
+            // build/test -> everyday (Helium).
+            let mut task_reasoning = args.task_reasoning;
+            let env_web_model_set = std::env::var("GEMLATCH_WEB_MODEL")
+                .map(|value| !value.trim().is_empty())
+                .unwrap_or(false);
+            let chat_requested = ui_mode
+                .as_deref()
+                .is_some_and(|mode| mode.eq_ignore_ascii_case("chat"));
+            if task_reasoning.is_none()
+                && web_model_candidates.is_empty()
+                && !env_web_model_set
+                && !chat_requested
+            {
+                if let Some(template) = args.template {
+                    task_reasoning = Some(match template {
+                        TaskTemplate::Recon | TaskTemplate::Review => TaskReasoning::Deep,
+                        TaskTemplate::Build | TaskTemplate::Test => TaskReasoning::Everyday,
+                    });
+                }
+            }
+            let ui_mode = if task_reasoning.is_some() {
                 Some("task".to_owned())
             } else {
                 ui_mode
@@ -397,7 +420,7 @@ async fn main() {
                 mention,
                 ui_mode,
                 model_source: None,
-                task_reasoning: args.task_reasoning,
+                task_reasoning,
                 web_model_candidates,
                 continue_chat: args.continue_chat || args.tab_url.is_some(),
                 tab_url: args.tab_url,

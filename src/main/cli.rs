@@ -301,6 +301,8 @@ pub(super) struct DelegateArgs {
     #[arg(long = "web-model")]
     pub(super) web_models: Vec<String>,
     /// Reasoning level for Gemini Web Task mode (auto, everyday=Helium with Hydrogen fallback, deep=Neon).
+    /// When omitted (and no --web-model / GEMLATCH_WEB_MODEL and no chat --ui-mode is given),
+    /// defaults from --template: recon/review -> deep (Neon), build/test -> everyday (Helium).
     #[arg(long = "task-reasoning", value_enum, conflicts_with = "web_models")]
     pub(super) task_reasoning: Option<TaskReasoning>,
     /// Start a fresh Gemini Web chat (default).
