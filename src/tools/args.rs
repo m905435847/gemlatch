@@ -172,6 +172,14 @@ pub struct BatchSubmitArgs {
     /// a serial batch it continues the preceding task's chat. Use it for rework
     /// after review, failed acceptance, or clarification answers on the same
     /// task; use `"new"` for independent tasks.
+    ///
+    /// Model/reasoning routing: set `"task_reasoning": "deep"` (Gemini Deeper
+    /// analysis / Neon) for planning, review, architecture/design, and root-cause
+    /// analysis; set `"task_reasoning": "everyday"` (Gemini Everyday help /
+    /// Helium) for implementation, code changes, debugging, and routine
+    /// execution. Put a baseline in `defaults.task_reasoning` and override per
+    /// task; `web_model` is the alternative model-name form (mutually exclusive
+    /// with `task_reasoning` at the same level).
     pub manifest: serde_json::Value,
     /// Override manifest.max_parallel (1..=8).
     pub max_parallel: Option<usize>,
