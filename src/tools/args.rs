@@ -155,6 +155,23 @@ pub struct ReportTaskDoneArgs {
 pub struct BatchSubmitArgs {
     /// Inline batch manifest object. Supply task prompts directly; task_file and
     /// non-@ attachments are rejected by this MCP submission path.
+    ///
+    /// Top-level fields: `max_parallel` (1..=8, default 1), `base_ref`,
+    /// `stop_on_error`, `defaults` (shared defaults such as `task_reasoning` or
+    /// `web_model`, `template`, `context_files`, `acceptance_timeout_sec`,
+    /// `max_acceptance_retries`), `tasks`.
+    /// Per-task fields: `id`, `prompt`, `template` (recon|build|test|review),
+    /// `access` ("read_only"|"write"), `depends_on` (task id list),
+    /// `exclusive_group`, `mode` ("new"|"continue"), `isolate`, `allow_write`,
+    /// `forbid_write`, `acceptance` (["preset:<name>"] only on this MCP path),
+    /// `acceptance_cwd`, `context_files`, `estimated_duration_ms`.
+    ///
+    /// Session reuse: each task defaults to `"mode": "new"` (fresh Gemini chat).
+    /// Set `"mode": "continue"` on a follow-up/rework task to reuse the previous
+    /// delegated Gemini Web chat session (same context/tab, skips @-mention); in
+    /// a serial batch it continues the preceding task's chat. Use it for rework
+    /// after review, failed acceptance, or clarification answers on the same
+    /// task; use `"new"` for independent tasks.
     pub manifest: serde_json::Value,
     /// Override manifest.max_parallel (1..=8).
     pub max_parallel: Option<usize>,
@@ -197,6 +214,8 @@ pub struct BatchStatusArgs {
 #[serde(deny_unknown_fields)]
 pub struct BatchConcurrencyAdviceArgs {
     /// Inline batch manifest object to validate and analyze without submitting it.
+    /// Accepts the same fields as `batch_submit.manifest` (see that tool's manifest
+    /// schema for per-task fields such as mode/depends_on/acceptance).
     pub manifest: serde_json::Value,
     /// Optional proposed parallelism cap (1..=8). The advice never changes it.
     pub max_parallel: Option<usize>,

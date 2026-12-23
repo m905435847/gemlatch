@@ -1,0 +1,56 @@
+name: Windows custom build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'build.rs'
+      - 'allowlist.toml'
+      - '.github/workflows/windows-artifact.yml'
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-windows:
+    name: Build gemlatch.exe (windows-x86_64)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: '1.96.0'
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build release
+        run: cargo build --locked --release
+
+      - name: Smoke check
+        run: |
+          target\release\gemlatch.exe --version
+          target\release\gemlatch.exe --help | Select-Object -First 5
+
+      - name: SHA256
+        shell: pwsh
+        run: |
+          $hash = (Get-FileHash target\release\gemlatch.exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  gemlatch.exe" | Set-Content -Path SHA256SUMS.txt -Encoding ascii
+          Get-Content SHA256SUMS.txt
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: gemlatch-windows-x86_64-custom
+          path: |
+            target/release/gemlatch.exe
+            SHA256SUMS.txt
+          if-no-files-found: error
